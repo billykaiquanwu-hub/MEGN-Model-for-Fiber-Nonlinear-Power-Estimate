@@ -1,6 +1,6 @@
 # MEGN MATLAB Demo
 
-This repository provides a minimal MATLAB implementation of the finite-memory EGN (MEGN) model for fiber-optic channels.
+This repository provides a minimal MATLAB implementation of the memory-enhanced EGN (MEGN) model for fiber-optic channels.
 
 The main entry point is:
 
