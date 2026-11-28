@@ -54,7 +54,7 @@ If you change parameters such as symbol rate, span count, or memory length, the 
 
 ## Demo Update (2026-11-28)
 
-The demo reuses EGN kernels and evaluates the baseline using the symbol moments for each blocklength and mapping. The plotted horizontal reference uses i.i.d. symbol statistics. `eta_SCI_MEGN_Cal(Cov)` derives launch power from `Cov.Ex2`.
+The demo reuses EGN kernels and evaluates the baseline using the symbol moments for each blocklength and mapping. The plotted horizontal reference uses i.i.d. symbol statistics. 
 
 ## Paper Formula Synchronization (2026-11-19)
 
