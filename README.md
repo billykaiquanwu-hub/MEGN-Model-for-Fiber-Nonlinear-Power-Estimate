@@ -72,7 +72,7 @@ The normalization changes cancel: the kernel factor of four and polarization fac
 
 ## Citation
 
-The DOI below identifies archived v1.0.1; the current development branch includes subsequent demo updates.
+Citation for the Zenodo v1.0.1 archive:
 
 Kaiquan Wu, Gabriele Liga, Marco Secondini, Stella Civelli, Hussam Batshon, Greg Raybon, Xi Chen, and Alex Alvarado, "MEGN MATLAB Demo," version 1.0.1, Zenodo, 2026. https://doi.org/10.5281/zenodo.24359184
 
