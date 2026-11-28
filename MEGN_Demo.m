@@ -27,7 +27,7 @@ model.tau_max = 50;         % MEGN memory length in symbols
 
 %% Signal statistics
 mappingGP = [1,2,4];  % 1D, 2D, and 4D mapping cases
-blkVec = [10:10:100, 200:100:1000, 2000:1000:10000];
+blkVec =  [10:10:100, 200:100:1000, 2000:1000:10000];
 blkGP = 1:length(blkVec);
 
 ampSet = [1,3,5,7];
@@ -42,22 +42,25 @@ Ea2 = sum(Pamp .* ampSet.^2);
 Ea4 = sum(Pamp .* ampSet.^4);
 Ea6 = sum(Pamp .* ampSet.^6);
 
-Ex2 = 2 * Ea2;
+Ex2 = 2 * Ea2; 
+
+%% Baseline EGN calculation for i.i.d. symbols
+% For i.i.d. symbols
 P_chn = Ex2; % per-polarization launch power
-P_tot  = 2*P_chn;% total launch power 
 Ex4 = 2 * Ea4 + 2 * Ea2^2;
 Ex6 = 2 * Ea6 + 6 * Ea4 * Ea2;
 Phi  = Ex4/Ex2^2-2;
 Psi  = Ex6/Ex2^3-9*Ex4/Ex2^2+12;
 
-%% Baseline EGN calculation
 f0 = sort(sys.Rs.*linspace(0,1,401)-0.5*sys.Rs);
-[eta_SCI_EGN,~,~,~] = calculateEGNSCI(P_chn,f0,Phi,Psi,400,...
-    sys.Ts,sys.rollOff,sys.Rs,sys.alpha,...
+[Kn_EGN] = calculateEGNSCI_Kn(f0,400,sys.Ts,sys.rollOff,sys.Rs,sys.alpha,...
     sys.beta2,sys.gamma,sys.Ls,sys.Ns);
+[eta_SCI_EGN_iid,~,~,~] = calculateEGNSCI(P_chn,Phi,Psi,sys.Rs,Kn_EGN);
+
 
 %% MEGN correction
 megnModel = MEGNModel(sys,model);
+eta_SCI_EGN = zeros(length(blkGP),length(mappingGP));
 eta_SCI_MEGN_Corr = zeros(length(blkGP),length(mappingGP));
 
 for mapIdx = 1:length(mappingGP)
@@ -71,15 +74,21 @@ for mapIdx = 1:length(mappingGP)
         Cov = calculateSymbolCorrelations(Ea2,Ea4,Ea6,blkLen,mappingGP(mapIdx),model.tau_max);
         toc
 
-        fprintf("  Applying MEGN correction... ")
+        fprintf("  Computing EGN model... ")
         tic
-        [eta_SCI,~] = megnModel.eta_SCI_MEGN_Cal(P_tot,Cov);
+        Phi  = Cov.Ex4/Cov.Ex2^2-2;
+        Psi  = Cov.Ex6/Cov.Ex2^3-9*Cov.Ex4/Cov.Ex2^2+12;
+        [eta_SCI_EGN(blkIdx,mapIdx),~,~,~] = calculateEGNSCI(P_chn,Phi,Psi,sys.Rs,Kn_EGN);
+        toc
+
+        fprintf("  Applying MEGN model... ")
+        tic
+        [eta_SCI,~] = megnModel.eta_SCI_MEGN_Cal(Cov);
         toc
 
         eta_SCI_MEGN_Corr(blkIdx,mapIdx) = eta_SCI.corr;
     end
 end
-
 eta_SCI_MEGN = eta_SCI_EGN+eta_SCI_MEGN_Corr;
 
 %% Convert eta to optimum effective SNR
@@ -88,12 +97,13 @@ G = sys.Ls*sys.alpha_dB; % EDFA gain [dB]
 lambda = sys.waveLen;    % Laser wavelength [nm]
 B = sys.Rs*1e12;         % Receiver bandwidth [Hz]
 SNR_opt_MEGN = etaToSNR(eta_SCI_MEGN,F,G,lambda,B,sys.Ns);
-SNR_opt_EGN = etaToSNR(eta_SCI_EGN,F,G,lambda,B,sys.Ns);
+SNR_opt_EGN = etaToSNR(eta_SCI_EGN_iid,F,G,lambda,B,sys.Ns);
+ 
 
 %% Plot eta
 lineStyles = {'-','-.',':'};
 figure
-yl = yline(10*log10(eta_SCI_EGN),'-.','EGN Model');
+yl = yline(10*log10( eta_SCI_EGN_iid) ,'-.','EGN Model');
 yl.LabelHorizontalAlignment = 'left';
 yl.DisplayName = 'EGN Model';
 hold on

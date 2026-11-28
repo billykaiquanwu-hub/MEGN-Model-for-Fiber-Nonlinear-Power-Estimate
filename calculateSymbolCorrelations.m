@@ -3,8 +3,10 @@ function [Cov] = calculateSymbolCorrelations(Ea2,Ea4,Ea6,n,mapping,tauMax)
 
 corrLen = round(n/mapping);
 
-[Rc,Ex2,Ex4] = CCDMSymCorrAna_WithinBlock(Ea2,Ea4,Ea6,n,mapping);
+[Rc,Ex2,Ex4,Ex6] = CCDMSymCorrAna_WithinBlock(Ea2,Ea4,Ea6,n,mapping);
 Cov.Ex2 = Ex2;
+Cov.Ex4 = Ex4;
+Cov.Ex6 = Ex6;
 
 Cov.Cov22_X = linspace((corrLen-1)/corrLen*Rc.Rc22_X+(1/corrLen-1)*Ex2*Ex2,0,corrLen).';
 if corrLen < 2*tauMax
@@ -101,7 +103,7 @@ else
 end
 end
 
-function [Rc,Ex2,Ex4] = CCDMSymCorrAna_WithinBlock(Ea2,Ea4,Ea6,n,mapping)
+function [Rc,Ex2,Ex4,Ex6] = CCDMSymCorrAna_WithinBlock(Ea2,Ea4,Ea6,n,mapping)
 Ea2a2 = (n*Ea2^2-Ea4)/(n-1);
 Ea2a4  = (n*Ea2*Ea4-Ea6)/(n-1);
 Ea2a2a2  = n^2/(n-1)/(n-2)*Ea2^3+2*n/(n-1)^2/(n-2)*Ea6-...
@@ -114,11 +116,13 @@ if mapping == 1
     Rc.Rc24_X = 2*Ea2a4+2*Ea2*Ea4+4*Ea2a2*Ea2;
     Rc.Rc222_X = 2*Ea2a2a2+6*Ea2a2*Ea2;
     Ex4 = 2*Ea4+2*Ea2^2;
+    Ex6 = 2*Ea6+6*Ea2*Ea4;
 elseif mapping == 2 || mapping == 4
     Rc.Rc22_X = 4*Ea2a2;
     Rc.Rc24_X = 4*Ea2a4+4*Ea2a2a2;
     Rc.Rc222_X = 8*Ea2a2a2;
     Ex4 = 2*Ea4+2*Ea2a2;
+    Ex6 = 2*Ea6+6*Ea2a4;
 end
 
 if mapping == 1

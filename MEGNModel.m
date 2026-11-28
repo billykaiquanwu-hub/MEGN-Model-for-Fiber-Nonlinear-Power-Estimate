@@ -25,6 +25,7 @@ classdef MEGNModel
         model_f0      % specify the Evaluated frequency points and the spectrum
         model_tau_max % sample number for evaluated PSD f
 
+        model_kn_phi_1      % old kernels for three identical time index
         model_kn_phi_2      % old kernels for two identical time index
         model_kn_phi_3      % old kernels for two identical time index
         model_kn_phi_4      % old kernels for one identical time index
@@ -77,10 +78,11 @@ classdef MEGNModel
             end 
 
 
-            load(file_name,'f0','kn_phi_2','kn_phi_3','kn_phi_4','kn_chi_1','kn_chi_2',...
+            load(file_name,'f0','kn_phi_1','kn_phi_2','kn_phi_3','kn_phi_4','kn_chi_1','kn_chi_2',...
                 'kn_chi_3','kn_xi_1','kn_xi_2','kn_psi_1','kn_psi_2','kn_psi_3')
             
             obj.model_f0           = f0;
+            obj.model_kn_phi_1     = kn_phi_1;
             obj.model_kn_phi_2     = kn_phi_2;
             obj.model_kn_phi_3     = kn_phi_3;
             obj.model_kn_phi_4     = kn_phi_4;
@@ -134,9 +136,10 @@ classdef MEGNModel
             spec2Mtx = obj.RRC_spectra(f2Mtx);
 
             %%% Evaluated coefficients at different frequency points 
-            kn_phi_4 = zeros(1,obj.model_Nf);
+            kn_phi_1 = zeros(1,obj.model_Nf);
             kn_phi_2 = zeros(1,obj.model_Nf);
             kn_phi_3 = zeros(1,obj.model_Nf);
+            kn_phi_4 = zeros(1,obj.model_Nf);
             kn_chi_1 = zeros(obj.model_tau_max,obj.model_Nf);
             kn_chi_2 = zeros(obj.model_tau_max,obj.model_Nf);
             kn_chi_3 = zeros(obj.model_tau_max,obj.model_Nf);
@@ -175,13 +178,16 @@ classdef MEGNModel
                 specBtVec = spec1Mtx.*spec2Mtx.*conj(spec_fcmb1).*mu_vec1;
 
                 %%% (1) EGN kernels
-                kn_phi_4(idx) = 64/81*obj.sys_Rs*abs(mean(mean(specBtVec))*obj.sys_Rs^2)^2;
+                kn_phi_1(idx) = 64/27*obj.sys_Rs^3*...
+                    mean( mean( abs(spec1Mtx).^2 .* abs(spec2Mtx).^2 .*abs(spec_fcmb1).^2 ... 
+                    .*abs(mu_vec1).^2 ) )* obj.sys_Rs^2;
                 kn_phi_2(idx) = 64/81*obj.sys_Rs^2*...
                     mean(abs(spec1Mtx(:,1)).^2.*...
                     abs(mean(spec2Mtx.*conj(spec_fcmb1).*mu_vec1,2)*obj.sys_Rs).^2)*obj.sys_Rs;
                 kn_phi_3(idx) = 64/81*obj.sys_Rs^2*...
                     mean(abs(spec1Mtx(:,1)).^2.*...
                     abs(mean(spec2Mtx.*spec_fcmb2.*mu_vec2,2)*obj.sys_Rs).^2)*obj.sys_Rs;
+                kn_phi_4(idx) = 64/81*obj.sys_Rs*abs(mean(mean(specBtVec))*obj.sys_Rs^2)^2;
 
 
                 %%% (2) Kernels for double energy correlation (two time groups)
@@ -211,8 +217,9 @@ classdef MEGNModel
                 fprintf('\b|\n');
             end 
   
-            save(file_name,'f0','kn_phi_4','kn_phi_2','kn_phi_3','kn_chi_1','kn_chi_2',...
-                'kn_chi_3','kn_xi_1','kn_xi_2','kn_psi_1','kn_psi_2','kn_psi_3')
+            save(file_name,'f0','kn_phi_1','kn_phi_2','kn_phi_3','kn_phi_4',...
+                'kn_chi_1','kn_chi_2','kn_chi_3','kn_xi_1','kn_xi_2',...
+                'kn_psi_1','kn_psi_2','kn_psi_3')
         end
 
         %%% Calculate the Channel Dependent Functions given Kernels
@@ -220,7 +227,11 @@ classdef MEGNModel
 
             %%% Symbol correlation statistics 
             for idx = 1:obj.model_Nf  
-                
+
+                %%% EGN Model
+                Kn.K1(idx) = obj.model_kn_phi_1(idx);
+                Kn.K2(idx) = 5.*obj.model_kn_phi_2(idx)+obj.model_kn_phi_3(idx);
+                Kn.K3(idx) = obj.model_kn_phi_4(idx);
 
                 %%% SPT: self-pol. temporal interactions
                 %%%%%% Pure Double Energy Correlation 
@@ -285,16 +296,18 @@ classdef MEGNModel
                 Kn.XPT_3D = sum(Kn.K222_XPT(:));
  
         end
+        
+        %%% Calculate the NLI correction terms
+        function [eta_SCI,G_SCI] = eta_SCI_MEGN_Cal(obj,Cov)
 
-
-        %%% Calculate the NLI correction terms due to symbol dependency Cov
-        function [eta_SCI,G_SCI] = eta_SCI_MEGN_Cal(obj,P_tot,Cov)
-
-            %%% Symbol correlation statistics
+            %%% Symbol-energy correlation statistics
             tau_max = obj.model_tau_max;
 
             % For intra-pol correlations  
             Ex2 = Cov.Ex2;
+            P_chn = Ex2; 
+            P_tot = 2*P_chn;
+            
             Cov22_X = Cov.Cov22_X;
             Cov24_X = Cov.Cov24_X;
             Cov222_X = Cov.Cov222_X;
@@ -449,12 +462,12 @@ classdef MEGNModel
             %%% For two energy-dependent summation
             terms = zeros([size(f1Mtx),2]); 
             terms(:,:,1) = cos(2*pi/Rs*tau.*(f1Mtx-f2Mtx+f));
-            terms(:,:,2) = sin(2*pi/Rs*tau.*(f1Mtx-f2Mtx+f));   
+            terms(:,:,2) = sin(2*pi/Rs*tau.*(f1Mtx-f2Mtx+f));    
 
             kn_psi_2 = 128/81*Rs^2* ( mean(abs(spec1Mtx(:,1)).^2.* ...
-               abs(mean(spec2Mtx.*conj(spec_fcmb2).*mu_vec2.*terms(:,:,1),2)*Rs).^2)*Rs ...
+               abs(mean(spec2Mtx.*(spec_fcmb2).*mu_vec2.*terms(:,:,1),2)*Rs).^2)*Rs ...
                + mean(abs(spec1Mtx(:,1)).^2.* ...
-               abs(mean(spec2Mtx.*conj(spec_fcmb2).*mu_vec2.*terms(:,:,2),2)*Rs).^2)*Rs  );
+               abs(mean(spec2Mtx.*(spec_fcmb2).*mu_vec2.*terms(:,:,2),2)*Rs).^2)*Rs  );
  
         end
        
